@@ -18,4 +18,4 @@ COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
 COPY --from=builder /app/apps/api/package.json ./apps/api/package.json
 WORKDIR /app/apps/api
 EXPOSE 4000
-CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/src/main"]
+CMD ["sh", "-c", "echo '==> Syncing Prisma schema...' && /app/node_modules/.bin/prisma db push --skip-generate --accept-data-loss && echo '==> Starting Callora API...' && node dist/src/main"]
