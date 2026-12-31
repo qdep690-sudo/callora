@@ -1,7 +1,8 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
-COPY apps/web/package*.json ./apps/web/
+COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
 RUN npm ci --workspace=@callora/web --include-workspace-root
 COPY apps/web ./apps/web
 RUN npm --workspace=@callora/web run build
