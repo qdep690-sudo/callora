@@ -1,0 +1,43 @@
+name: Callora CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: callora
+          POSTGRES_PASSWORD: callora_test_password
+          POSTGRES_DB: callora_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgresql://callora:callora_test_password@localhost:5432/callora_test?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-value-min-32-chars
+      JWT_REFRESH_SECRET: ci-refresh-secret-value-min-32-chars
+      PAYMENTS_SIMULATION_MODE: "true"
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm --workspace=@callora/api run prisma:generate
+      - run: npm --workspace=@callora/api exec prisma db push -- --accept-data-loss
+      - run: npm --workspace=@callora/api run prisma:seed
+      - run: npm --workspace=@callora/api test
+      - run: npm run build

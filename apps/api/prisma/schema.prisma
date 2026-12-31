@@ -1,0 +1,882 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum RoleName {
+  USER
+  INFLUENCER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  PENDING_VERIFICATION
+  DELETED
+}
+
+enum OtpChannel {
+  EMAIL
+  PHONE
+}
+
+enum OtpPurpose {
+  REGISTER
+  LOGIN
+  PASSWORD_RESET
+  VERIFY_PHONE
+  VERIFY_EMAIL
+}
+
+enum InfluencerApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum VerificationDocStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum WalletTransactionType {
+  RECHARGE
+  BONUS
+  REFERRAL_BONUS
+  CALL_DEBIT
+  REFUND
+  ADMIN_ADJUSTMENT
+}
+
+enum TransactionDirection {
+  CREDIT
+  DEBIT
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum RefundStatus {
+  REQUESTED
+  PROCESSING
+  COMPLETED
+  FAILED
+  REJECTED
+}
+
+enum CallStatus {
+  REQUESTED
+  RINGING
+  ACCEPTED
+  ACTIVE
+  REJECTED
+  CANCELLED
+  MISSED
+  FAILED
+  COMPLETED
+  ENDED_INSUFFICIENT_BALANCE
+}
+
+enum PayoutStatus {
+  PENDING
+  APPROVED
+  PROCESSING
+  PAID
+  REJECTED
+}
+
+enum ComplaintStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationType {
+  REGISTRATION
+  RECHARGE_SUCCESS
+  RECHARGE_FAILED
+  CALL_INCOMING
+  CALL_ACCEPTED
+  CALL_REJECTED
+  CALL_MISSED
+  CALL_LOW_BALANCE
+  CALL_COMPLETED
+  INFLUENCER_ONLINE
+  REFUND_STATUS
+  EARNING_CREDITED
+  PAYOUT_UPDATE
+  INFLUENCER_VERIFICATION
+  INFLUENCER_APPLICATION
+  PAYOUT_REQUESTED
+  COMPLAINT_FILED
+  SUSPICIOUS_ACTIVITY
+  SYSTEM
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  REJECTED
+}
+
+// =============================================================================
+// AUTHENTICATION & USERS
+// =============================================================================
+
+model Role {
+  id          String   @id @default(uuid())
+  name        RoleName @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id              String     @id @default(uuid())
+  email           String?    @unique
+  phone           String?    @unique
+  passwordHash    String?    @map("password_hash")
+  googleId        String?    @unique @map("google_id")
+  emailVerified   Boolean    @default(false) @map("email_verified")
+  phoneVerified   Boolean    @default(false) @map("phone_verified")
+  status          UserStatus @default(ACTIVE)
+  roleId          String     @map("role_id")
+  role            Role       @relation(fields: [roleId], references: [id])
+  referralCode    String     @unique @map("referral_code")
+  referredById    String?    @map("referred_by_id")
+  referredBy      User?      @relation("UserReferrals", fields: [referredById], references: [id])
+  referredUsers   User[]     @relation("UserReferrals")
+  lastLoginAt     DateTime?  @map("last_login_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  deletedAt       DateTime?  @map("deleted_at")
+
+  profile                 UserProfile?
+  sessions                Session[]
+  otpVerifications        OtpVerification[]
+  influencer              Influencer?
+  wallet                  Wallet?
+  paymentOrders           PaymentOrder[]
+  refunds                 Refund[]
+  callsAsUser             VideoCall[]             @relation("UserCalls")
+  callParticipations      VideoCallParticipant[]
+  notifications           Notification[]
+  reviewsWritten          Review[]                @relation("UserReviews")
+  complaintsFiled         Complaint[]             @relation("ComplaintReporter")
+  complaintsAgainst       Complaint[]             @relation("ComplaintTarget")
+  referralsSent           Referral[]              @relation("ReferrerRelation")
+  referralReceived        Referral?               @relation("RefereeRelation")
+  auditLogs               AuditLog[]
+  approvedInfluencers     Influencer[]            @relation("InfluencerApprover")
+  processedPayouts        InfluencerPayout[]      @relation("PayoutProcessor")
+  pricingChangesMade      InfluencerPricingHistory[] @relation("PricingChangedBy")
+
+  @@index([status])
+  @@index([roleId])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model UserProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName    String   @map("full_name")
+  displayName String?  @map("display_name")
+  avatarUrl   String?  @map("avatar_url")
+  bio         String?
+  city        String?
+  country     String   @default("India")
+  language    String   @default("English")
+  dateOfBirth DateTime? @map("date_of_birth")
+  gender      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("user_profiles")
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  userAgent        String?   @map("user_agent")
+  ipAddress        String?   @map("ip_address")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model OtpVerification {
+  id          String     @id @default(uuid())
+  userId      String?    @map("user_id")
+  user        User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  target      String
+  channel     OtpChannel
+  purpose     OtpPurpose
+  codeHash    String     @map("code_hash")
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5) @map("max_attempts")
+  expiresAt   DateTime   @map("expires_at")
+  consumedAt  DateTime?  @map("consumed_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  @@index([target, purpose])
+  @@index([expiresAt])
+  @@map("otp_verifications")
+}
+
+// =============================================================================
+// INFLUENCERS & MARKETPLACE
+// =============================================================================
+
+model Category {
+  id          String               @id @default(uuid())
+  name        String               @unique
+  slug        String               @unique
+  description String?
+  icon        String?
+  imageUrl    String?              @map("image_url")
+  isActive    Boolean              @default(true) @map("is_active")
+  sortOrder   Int                  @default(0) @map("sort_order")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+  influencers InfluencerCategory[]
+
+  @@index([isActive, sortOrder])
+  @@map("categories")
+}
+
+model Influencer {
+  id                   String                   @id @default(uuid())
+  userId               String                   @unique @map("user_id")
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  username             String                   @unique
+  approvalStatus       InfluencerApprovalStatus @default(PENDING) @map("approval_status")
+  rejectionReason      String?                  @map("rejection_reason")
+  approvedById         String?                  @map("approved_by_id")
+  approvedBy           User?                    @relation("InfluencerApprover", fields: [approvedById], references: [id])
+  approvedAt           DateTime?                @map("approved_at")
+  isVerified           Boolean                  @default(false) @map("is_verified")
+  isFeatured           Boolean                  @default(false) @map("is_featured")
+  isTrending           Boolean                  @default(false) @map("is_trending")
+  isActive             Boolean                  @default(true) @map("is_active")
+  isOnline             Boolean                  @default(false) @map("is_online")
+  isAvailable          Boolean                  @default(true) @map("is_available")
+  inCall               Boolean                  @default(false) @map("in_call")
+  lastOnlineAt         DateTime?                @map("last_online_at")
+
+  // Dynamic per-influencer pricing
+  coinsPerMinute       Int                      @default(25) @map("coins_per_minute")
+  minCallMinutes       Int                      @default(1) @map("min_call_minutes")
+  maxCallMinutes       Int                      @default(60) @map("max_call_minutes")
+  pricingLocked        Boolean                  @default(false) @map("pricing_locked")
+
+  // Aggregated stats
+  totalCalls           Int                      @default(0) @map("total_calls")
+  completedCalls       Int                      @default(0) @map("completed_calls")
+  missedCalls          Int                      @default(0) @map("missed_calls")
+  averageRating        Decimal                  @default(0) @db.Decimal(3, 2) @map("average_rating")
+  totalReviews         Int                      @default(0) @map("total_reviews")
+  popularityScore      Int                      @default(0) @map("popularity_score")
+
+  createdAt            DateTime                 @default(now()) @map("created_at")
+  updatedAt            DateTime                 @updatedAt @map("updated_at")
+
+  profile              InfluencerProfile?
+  categories           InfluencerCategory[]
+  pricingHistory       InfluencerPricingHistory[]
+  availability         InfluencerAvailability[]
+  verificationDocs     InfluencerVerificationDocument[]
+  media                InfluencerMedia[]
+  calls                VideoCall[]              @relation("InfluencerCalls")
+  earnings             InfluencerEarning[]
+  commissions          InfluencerCommission[]
+  payouts              InfluencerPayout[]
+  bankAccounts         BankAccount[]
+  reviews              Review[]
+
+  @@index([approvalStatus, isActive])
+  @@index([isOnline, isAvailable, inCall])
+  @@index([coinsPerMinute])
+  @@index([averageRating])
+  @@index([popularityScore])
+  @@index([isFeatured])
+  @@index([isTrending])
+  @@map("influencers")
+}
+
+model InfluencerProfile {
+  id           String     @id @default(uuid())
+  influencerId String     @unique @map("influencer_id")
+  influencer   Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  stageName    String     @map("stage_name")
+  tagline      String?
+  bio          String
+  description  String?
+  avatarUrl    String?    @map("avatar_url")
+  coverUrl     String?    @map("cover_url")
+  languages    String[]   @default(["English"])
+  socialLinks  Json?      @map("social_links")
+  city         String?
+  country      String     @default("India")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@map("influencer_profiles")
+}
+
+model InfluencerCategory {
+  id           String     @id @default(uuid())
+  influencerId String     @map("influencer_id")
+  influencer   Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  categoryId   String     @map("category_id")
+  category     Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  isPrimary    Boolean    @default(false) @map("is_primary")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@unique([influencerId, categoryId])
+  @@index([categoryId])
+  @@map("influencer_categories")
+}
+
+model InfluencerMedia {
+  id           String     @id @default(uuid())
+  influencerId String     @map("influencer_id")
+  influencer   Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  type         MediaType
+  url          String
+  thumbnailUrl String?    @map("thumbnail_url")
+  caption      String?
+  sortOrder    Int        @default(0) @map("sort_order")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@index([influencerId])
+  @@map("influencer_media")
+}
+
+model InfluencerPricingHistory {
+  id              String     @id @default(uuid())
+  influencerId    String     @map("influencer_id")
+  influencer      Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  previousRate    Int        @map("previous_rate")
+  newRate         Int        @map("new_rate")
+  minCallMinutes  Int        @map("min_call_minutes")
+  maxCallMinutes  Int        @map("max_call_minutes")
+  changedByUserId String     @map("changed_by_user_id")
+  changedBy       User       @relation("PricingChangedBy", fields: [changedByUserId], references: [id])
+  isAdminOverride Boolean    @default(false) @map("is_admin_override")
+  reason          String?
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  @@index([influencerId, createdAt])
+  @@map("influencer_pricing_history")
+}
+
+model InfluencerAvailability {
+  id           String     @id @default(uuid())
+  influencerId String     @map("influencer_id")
+  influencer   Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  dayOfWeek    Int        @map("day_of_week") // 0 (Sun) - 6 (Sat)
+  startTime    String     @map("start_time")  // "09:00"
+  endTime      String     @map("end_time")    // "21:00"
+  timezone     String     @default("Asia/Kolkata")
+  isActive     Boolean    @default(true) @map("is_active")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@unique([influencerId, dayOfWeek, startTime, endTime])
+  @@index([influencerId])
+  @@map("influencer_availability")
+}
+
+model InfluencerVerificationDocument {
+  id              String                @id @default(uuid())
+  influencerId    String                @map("influencer_id")
+  influencer      Influencer            @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  docType         String                @map("doc_type") // PAN, AADHAAR, PASSPORT, SELFIE
+  fileUrl         String                @map("file_url")
+  status          VerificationDocStatus @default(PENDING)
+  reviewNotes     String?               @map("review_notes")
+  reviewedAt      DateTime?             @map("reviewed_at")
+  createdAt       DateTime              @default(now()) @map("created_at")
+  updatedAt       DateTime              @updatedAt @map("updated_at")
+
+  @@index([influencerId, status])
+  @@map("influencer_verification_documents")
+}
+
+// =============================================================================
+// WALLET, RECHARGE PACKAGES & PAYMENTS
+// =============================================================================
+
+model Wallet {
+  id                 String              @id @default(uuid())
+  userId             String              @unique @map("user_id")
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balanceCoins       Int                 @default(0) @map("balance_coins")
+  totalCoinsPurchased Int                @default(0) @map("total_coins_purchased")
+  totalBonusCoins    Int                 @default(0) @map("total_bonus_coins")
+  totalCoinsSpent    Int                 @default(0) @map("total_coins_spent")
+  totalCoinsRefunded Int                 @default(0) @map("total_coins_refunded")
+  version            Int                 @default(0)
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  transactions       WalletTransaction[]
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id             String                @id @default(uuid())
+  walletId       String                @map("wallet_id")
+  wallet         Wallet                @relation(fields: [walletId], references: [id])
+  type           WalletTransactionType
+  direction      TransactionDirection
+  amountCoins    Int                   @map("amount_coins")
+  balanceBefore  Int                   @map("balance_before")
+  balanceAfter   Int                   @map("balance_after")
+  idempotencyKey String                @unique @map("idempotency_key")
+  referenceType  String?               @map("reference_type") // PAYMENT_ORDER, VIDEO_CALL, REFUND, REFERRAL, ADMIN
+  referenceId    String?               @map("reference_id")
+  description    String
+  metadata       Json?
+  createdAt      DateTime              @default(now()) @map("created_at")
+
+  @@index([walletId, createdAt])
+  @@index([type])
+  @@index([referenceType, referenceId])
+  @@map("wallet_transactions")
+}
+
+model RechargePackage {
+  id            String         @id @default(uuid())
+  name          String
+  description   String?
+  priceInr      Decimal        @db.Decimal(10, 2) @map("price_inr")
+  baseCoins     Int            @map("base_coins")
+  bonusCoins    Int            @default(0) @map("bonus_coins")
+  promoTag      String?        @map("promo_tag")
+  promoDiscount Decimal        @default(0) @db.Decimal(5, 2) @map("promo_discount")
+  isActive      Boolean        @default(true) @map("is_active")
+  isPopular     Boolean        @default(false) @map("is_popular")
+  sortOrder     Int            @default(0) @map("sort_order")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  paymentOrders PaymentOrder[]
+
+  @@index([isActive, sortOrder])
+  @@map("recharge_packages")
+}
+
+model PaymentOrder {
+  id                   String               @id @default(uuid())
+  userId               String               @map("user_id")
+  user                 User                 @relation(fields: [userId], references: [id])
+  packageId            String               @map("package_id")
+  package              RechargePackage      @relation(fields: [packageId], references: [id])
+  provider             String               @default("razorpay")
+  providerOrderId      String               @unique @map("provider_order_id")
+  receiptNumber        String               @unique @map("receipt_number")
+  idempotencyKey       String               @unique @map("idempotency_key")
+  amountInr            Decimal              @db.Decimal(10, 2) @map("amount_inr")
+  taxInr               Decimal              @default(0) @db.Decimal(10, 2) @map("tax_inr")
+  gatewayFeeInr        Decimal              @default(0) @db.Decimal(10, 2) @map("gateway_fee_inr")
+  netCashInr           Decimal              @default(0) @db.Decimal(10, 2) @map("net_cash_inr")
+  baseCoins            Int                  @map("base_coins")
+  bonusCoins           Int                  @default(0) @map("bonus_coins")
+  totalCoins           Int                  @map("total_coins")
+  status               PaymentStatus        @default(CREATED)
+  isSimulated          Boolean              @default(false) @map("is_simulated")
+  creditedAt           DateTime?            @map("credited_at")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+  transactions         PaymentTransaction[]
+  refunds              Refund[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("payment_orders")
+}
+
+model PaymentTransaction {
+  id                String        @id @default(uuid())
+  orderId           String        @map("order_id")
+  order             PaymentOrder  @relation(fields: [orderId], references: [id])
+  providerPaymentId String        @unique @map("provider_payment_id")
+  signature         String?
+  signatureValid    Boolean       @default(false) @map("signature_valid")
+  method            String?
+  status            PaymentStatus
+  amountInr         Decimal       @db.Decimal(10, 2) @map("amount_inr")
+  errorCode         String?       @map("error_code")
+  errorDescription  String?       @map("error_description")
+  rawPayload        Json?         @map("raw_payload")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@map("payment_transactions")
+}
+
+model PaymentWebhookEvent {
+  id              String    @id @default(uuid())
+  provider        String    @default("razorpay")
+  eventId         String    @unique @map("event_id")
+  eventType       String    @map("event_type")
+  signatureValid  Boolean   @default(false) @map("signature_valid")
+  payload         Json
+  processed       Boolean   @default(false)
+  processedAt     DateTime? @map("processed_at")
+  processingError String?   @map("processing_error")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([eventType, processed])
+  @@map("payment_webhook_events")
+}
+
+model Refund {
+  id               String       @id @default(uuid())
+  paymentOrderId   String       @map("payment_order_id")
+  paymentOrder     PaymentOrder @relation(fields: [paymentOrderId], references: [id])
+  userId           String       @map("user_id")
+  user             User         @relation(fields: [userId], references: [id])
+  providerRefundId String?      @unique @map("provider_refund_id")
+  amountInr        Decimal      @db.Decimal(10, 2) @map("amount_inr")
+  coinsReversed    Int          @default(0) @map("coins_reversed")
+  reason           String
+  status           RefundStatus @default(REQUESTED)
+  adminNotes       String?      @map("admin_notes")
+  processedAt      DateTime?    @map("processed_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  @@index([userId, status])
+  @@map("refunds")
+}
+
+// =============================================================================
+// VIDEO CALLING & SERVER-SIDE BILLING ENGINE
+// =============================================================================
+
+model VideoCall {
+  id                     String                 @id @default(uuid())
+  roomName               String                 @unique @map("room_name")
+  userId                 String                 @map("user_id")
+  user                   User                   @relation("UserCalls", fields: [userId], references: [id])
+  influencerId           String                 @map("influencer_id")
+  influencer             Influencer             @relation("InfluencerCalls", fields: [influencerId], references: [id])
+  status                 CallStatus             @default(REQUESTED)
+  idempotencyKey         String?                @unique @map("idempotency_key")
+
+  // Locked snapshot of agreed pricing & commission at call creation
+  agreedCoinsPerMinute   Int                    @map("agreed_coins_per_minute")
+  billingIntervalSeconds Int                    @default(60) @map("billing_interval_seconds")
+  platformCommissionPct  Decimal                @db.Decimal(5, 2) @map("platform_commission_pct")
+  coinAccountingValueInr Decimal                @db.Decimal(10, 4) @map("coin_accounting_value_inr")
+  estimatedMaxMinutes    Int                    @default(0) @map("estimated_max_minutes")
+
+  // Authoritative server-side timestamps
+  requestedAt            DateTime               @default(now()) @map("requested_at")
+  acceptedAt             DateTime?              @map("accepted_at")
+  connectedAt            DateTime?              @map("connected_at")
+  lastBilledAt           DateTime?              @map("last_billed_at")
+  endedAt                DateTime?              @map("ended_at")
+  endedByUserId          String?                @map("ended_by_user_id")
+  endReason              String?                @map("end_reason")
+
+  // Authoritative billing totals
+  billableSeconds        Int                    @default(0) @map("billable_seconds")
+  totalIntervalsBilled   Int                    @default(0) @map("total_intervals_billed")
+  totalCoinsCharged      Int                    @default(0) @map("total_coins_charged")
+  influencerCoinsEarned  Int                    @default(0) @map("influencer_coins_earned")
+  platformCoinsEarned    Int                    @default(0) @map("platform_coins_earned")
+
+  createdAt              DateTime               @default(now()) @map("created_at")
+  updatedAt              DateTime               @updatedAt @map("updated_at")
+
+  participants           VideoCallParticipant[]
+  billingTransactions    CallBillingTransaction[]
+  sessions               CallSession[]
+  earning                InfluencerEarning?
+  review                 Review?
+  complaints             Complaint[]
+
+  @@index([userId, createdAt])
+  @@index([influencerId, status])
+  @@index([status])
+  @@map("video_calls")
+}
+
+model VideoCallParticipant {
+  id          String    @id @default(uuid())
+  callId      String    @map("call_id")
+  call        VideoCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  userId      String    @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  role        RoleName
+  joinedAt    DateTime? @map("joined_at")
+  leftAt      DateTime? @map("left_at")
+  isConnected Boolean   @default(false) @map("is_connected")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([callId, userId])
+  @@map("video_call_participants")
+}
+
+model CallSession {
+  id              String    @id @default(uuid())
+  callId          String    @map("call_id")
+  call            VideoCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  provider        String    @default("livekit") // livekit | webrtc_fallback
+  roomName        String    @map("room_name")
+  roomSid         String?   @map("room_sid")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  endedAt         DateTime? @map("ended_at")
+  networkQuality  String?   @map("network_quality")
+  disconnectCause String?   @map("disconnect_cause")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([callId])
+  @@map("call_sessions")
+}
+
+model CallBillingTransaction {
+  id              String    @id @default(uuid())
+  callId          String    @map("call_id")
+  call            VideoCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  intervalNumber  Int       @map("interval_number")
+  periodStart     DateTime  @map("period_start")
+  periodEnd       DateTime  @map("period_end")
+  coinsCharged    Int       @map("coins_charged")
+  influencerCoins Int       @map("influencer_coins")
+  platformCoins   Int       @map("platform_coins")
+  idempotencyKey  String    @unique @map("idempotency_key")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@unique([callId, intervalNumber])
+  @@index([callId])
+  @@map("call_billing_transactions")
+}
+
+// =============================================================================
+// EARNINGS, COMMISSIONS, BANK ACCOUNTS & PAYOUTS
+// =============================================================================
+
+model InfluencerCommission {
+  id            String     @id @default(uuid())
+  influencerId  String     @map("influencer_id")
+  influencer    Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  commissionPct Decimal    @db.Decimal(5, 2) @map("commission_pct")
+  effectiveFrom DateTime   @default(now()) @map("effective_from")
+  effectiveTo   DateTime?  @map("effective_to")
+  reason        String?
+  isActive      Boolean    @default(true) @map("is_active")
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  @@index([influencerId, isActive])
+  @@map("influencer_commissions")
+}
+
+model InfluencerEarning {
+  id                  String     @id @default(uuid())
+  influencerId        String     @map("influencer_id")
+  influencer          Influencer @relation(fields: [influencerId], references: [id])
+  callId              String     @unique @map("call_id")
+  call                VideoCall  @relation(fields: [callId], references: [id])
+  grossCoins          Int        @map("gross_coins")
+  platformPct         Decimal    @db.Decimal(5, 2) @map("platform_pct")
+  platformCoins       Int        @map("platform_coins")
+  netCoins            Int        @map("net_coins")
+  coinValueInr        Decimal    @db.Decimal(10, 4) @map("coin_value_inr")
+  grossAmountInr      Decimal    @db.Decimal(12, 2) @map("gross_amount_inr")
+  platformFeeInr      Decimal    @db.Decimal(12, 2) @map("platform_fee_inr")
+  netAmountInr        Decimal    @db.Decimal(12, 2) @map("net_amount_inr")
+  isSettled           Boolean    @default(false) @map("is_settled")
+  settledAt           DateTime?  @map("settled_at")
+  createdAt           DateTime   @default(now()) @map("created_at")
+
+  @@index([influencerId, createdAt])
+  @@index([influencerId, isSettled])
+  @@map("influencer_earnings")
+}
+
+model BankAccount {
+  id                String             @id @default(uuid())
+  influencerId      String             @map("influencer_id")
+  influencer        Influencer         @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  accountHolderName String             @map("account_holder_name")
+  bankName          String             @map("bank_name")
+  accountNumberLast4 String            @map("account_number_last4")
+  accountNumberEnc  String             @map("account_number_enc")
+  ifscCode          String             @map("ifsc_code")
+  upiId             String?            @map("upi_id")
+  panNumberLast4    String?            @map("pan_number_last4")
+  kycVerified       Boolean            @default(false) @map("kyc_verified")
+  isPrimary         Boolean            @default(false) @map("is_primary")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  payouts           InfluencerPayout[]
+
+  @@index([influencerId])
+  @@map("bank_accounts")
+}
+
+model InfluencerPayout {
+  id              String       @id @default(uuid())
+  influencerId    String       @map("influencer_id")
+  influencer      Influencer   @relation(fields: [influencerId], references: [id])
+  bankAccountId   String       @map("bank_account_id")
+  bankAccount     BankAccount  @relation(fields: [bankAccountId], references: [id])
+  coinsRequested  Int          @map("coins_requested")
+  amountInr       Decimal      @db.Decimal(12, 2) @map("amount_inr")
+  tdsInr          Decimal      @default(0) @db.Decimal(12, 2) @map("tds_inr")
+  netPayoutInr    Decimal      @db.Decimal(12, 2) @map("net_payout_inr")
+  status          PayoutStatus @default(PENDING)
+  referenceNumber String?      @map("reference_number")
+  adminNotes      String?      @map("admin_notes")
+  processedById   String?      @map("processed_by_id")
+  processedBy     User?        @relation("PayoutProcessor", fields: [processedById], references: [id])
+  requestedAt     DateTime     @default(now()) @map("requested_at")
+  processedAt     DateTime?    @map("processed_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  @@index([influencerId, status])
+  @@index([status, requestedAt])
+  @@map("influencer_payouts")
+}
+
+// =============================================================================
+// PLATFORM: NOTIFICATIONS, REVIEWS, COMPLAINTS, REFERRALS, AUDIT & SETTINGS
+// =============================================================================
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model Review {
+  id           String     @id @default(uuid())
+  callId       String     @unique @map("call_id")
+  call         VideoCall  @relation(fields: [callId], references: [id], onDelete: Cascade)
+  userId       String     @map("user_id")
+  user         User       @relation("UserReviews", fields: [userId], references: [id])
+  influencerId String     @map("influencer_id")
+  influencer   Influencer @relation(fields: [influencerId], references: [id])
+  rating       Int
+  comment      String?
+  isVisible    Boolean    @default(true) @map("is_visible")
+  isReported   Boolean    @default(false) @map("is_reported")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@index([influencerId, isVisible])
+  @@map("reviews")
+}
+
+model Complaint {
+  id             String          @id @default(uuid())
+  reporterId     String          @map("reporter_id")
+  reporter       User            @relation("ComplaintReporter", fields: [reporterId], references: [id])
+  targetUserId   String?         @map("target_user_id")
+  targetUser     User?           @relation("ComplaintTarget", fields: [targetUserId], references: [id])
+  callId         String?         @map("call_id")
+  call           VideoCall?      @relation(fields: [callId], references: [id])
+  subject        String
+  description    String
+  status         ComplaintStatus @default(OPEN)
+  resolutionNote String?         @map("resolution_note")
+  resolvedAt     DateTime?       @map("resolved_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("complaints")
+}
+
+model Referral {
+  id           String         @id @default(uuid())
+  referrerId   String         @map("referrer_id")
+  referrer     User           @relation("ReferrerRelation", fields: [referrerId], references: [id])
+  refereeId    String         @unique @map("referee_id")
+  referee      User           @relation("RefereeRelation", fields: [refereeId], references: [id])
+  referralCode String         @map("referral_code")
+  bonusCoins   Int            @default(0) @map("bonus_coins")
+  status       ReferralStatus @default(PENDING)
+  rewardedAt   DateTime?      @map("rewarded_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  @@index([referrerId])
+  @@map("referrals")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?  @map("actor_id")
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model AdminSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("admin_settings")
+}
