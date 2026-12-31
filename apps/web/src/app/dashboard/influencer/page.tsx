@@ -7,6 +7,7 @@ import {
   Banknote,
   Calendar,
   Coins,
+  Compass,
   IndianRupee,
   PhoneCall,
   Plus,
@@ -17,6 +18,10 @@ import {
 } from 'lucide-react';
 import { apiFetch, formatDuration, formatInr } from '@/lib/api';
 import { useAuth } from '@/components/providers';
+import {
+  DASHBOARD_INFLUENCER_TOUR_STEPS,
+  InfluencerTour,
+} from '@/components/influencer-tour';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -28,6 +33,7 @@ export default function InfluencerDashboardPage() {
   const [banks, setBanks] = useState<any[]>([]);
   const [payouts, setPayouts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tourOpen, setTourOpen] = useState(false);
 
   // Pricing form
   const [newRate, setNewRate] = useState(25);
@@ -200,6 +206,14 @@ export default function InfluencerDashboardPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="btn-ghost !py-2 text-xs text-indigo-500 font-semibold"
+          >
+            <Compass className="h-3.5 w-3.5" /> Creator Guide
+          </button>
+          <button
+            data-tour="inf-online-toggle"
             onClick={() => toggleOnline('isOnline', !inf.isOnline)}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold border transition ${
               inf.isOnline
@@ -229,7 +243,7 @@ export default function InfluencerDashboardPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 border-b border-[rgb(var(--border))]">
+      <div data-tour="inf-tabs" className="flex gap-1.5 overflow-x-auto pb-1 border-b border-[rgb(var(--border))]">
         {[
           { key: 'overview', label: 'Overview', icon: TrendingUp },
           { key: 'pricing', label: 'Dynamic Pricing', icon: Coins },
@@ -240,6 +254,7 @@ export default function InfluencerDashboardPage() {
         ].map((t) => (
           <button
             key={t.key}
+            data-tour={`inf-tab-${t.key}`}
             onClick={() => setTab(t.key as any)}
             className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 transition ${
               tab === t.key
@@ -495,6 +510,13 @@ export default function InfluencerDashboardPage() {
           </div>
         </div>
       )}
+      <InfluencerTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        steps={DASHBOARD_INFLUENCER_TOUR_STEPS}
+        ctaHref=""
+        ctaLabel="Got it!"
+      />
     </div>
   );
 }

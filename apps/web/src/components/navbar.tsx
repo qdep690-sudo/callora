@@ -7,6 +7,7 @@ import { useTheme } from 'next-themes';
 import {
   Bell,
   Coins,
+  Compass,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from './providers';
+import { triggerInfluencerTour } from './influencer-tour';
 import { cn } from '@/lib/api';
 
 export function Navbar() {
@@ -25,6 +27,8 @@ export function Navbar() {
   const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+
+  const isLanding = pathname === '/';
 
   const navLinks = [
     { href: '/', label: 'Home' },
@@ -55,20 +59,30 @@ export function Navbar() {
 
         {/* Desktop Nav */}
         <nav className="hidden md:flex items-center gap-1">
-          {navLinks.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={cn(
-                'rounded-lg px-3 py-2 text-sm font-medium transition',
-                pathname === l.href
-                  ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10'
-                  : 'text-[rgb(var(--fg-muted))] hover:text-[rgb(var(--fg))] hover:bg-[rgb(var(--surface-muted))]',
-              )}
+          {isLanding ? (
+            <button
+              type="button"
+              onClick={triggerInfluencerTour}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition"
             >
-              {l.label}
-            </Link>
-          ))}
+              <Compass className="h-4 w-4" /> How It Works
+            </button>
+          ) : (
+            navLinks.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className={cn(
+                  'rounded-lg px-3 py-2 text-sm font-medium transition',
+                  pathname === l.href
+                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10'
+                    : 'text-[rgb(var(--fg-muted))] hover:text-[rgb(var(--fg))] hover:bg-[rgb(var(--surface-muted))]',
+                )}
+              >
+                {l.label}
+              </Link>
+            ))
+          )}
         </nav>
 
         {/* Right Controls */}
@@ -131,8 +145,8 @@ export function Navbar() {
               <Link href="/login" className="btn-ghost">
                 Log in
               </Link>
-              <Link href="/register" className="btn-primary !py-2 !px-4">
-                Get Started
+              <Link href={isLanding ? '/register?role=INFLUENCER' : '/register'} className="btn-primary !py-2 !px-4">
+                {isLanding ? 'Join as Influencer' : 'Get Started'}
               </Link>
             </div>
           )}
@@ -146,16 +160,29 @@ export function Navbar() {
       {/* Mobile Drawer */}
       {open && (
         <div className="md:hidden border-t border-[rgb(var(--border))] bg-[rgb(var(--surface))] px-4 py-3 space-y-1">
-          {navLinks.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              onClick={() => setOpen(false)}
-              className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-[rgb(var(--surface-muted))]"
+          {isLanding ? (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                triggerInfluencerTour();
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-500 hover:bg-indigo-500/10"
             >
-              {l.label}
-            </Link>
-          ))}
+              <Compass className="h-4 w-4" /> How It Works (Guided Tour)
+            </button>
+          ) : (
+            navLinks.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={() => setOpen(false)}
+                className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-[rgb(var(--surface-muted))]"
+              >
+                {l.label}
+              </Link>
+            ))
+          )}
           {user ? (
             <>
               <Link href="/wallet" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium">
@@ -173,8 +200,12 @@ export function Navbar() {
               <Link href="/login" onClick={() => setOpen(false)} className="btn-secondary flex-1">
                 Log in
               </Link>
-              <Link href="/register" onClick={() => setOpen(false)} className="btn-primary flex-1">
-                Register
+              <Link
+                href={isLanding ? '/register?role=INFLUENCER' : '/register'}
+                onClick={() => setOpen(false)}
+                className="btn-primary flex-1"
+              >
+                {isLanding ? 'Join as Creator' : 'Register'}
               </Link>
             </div>
           )}

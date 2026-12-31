@@ -1,7 +1,54 @@
+'use client';
+
 import Link from 'next/link';
-import { Video } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Compass, Video } from 'lucide-react';
+import { triggerInfluencerTour } from './influencer-tour';
 
 export function Footer() {
+  const pathname = usePathname();
+
+  // Simple, focused influencer-only footer on the landing page
+  if (pathname === '/') {
+    return (
+      <footer className="border-t border-[rgb(var(--border))] bg-[rgb(var(--surface))] mt-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 text-sm">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
+              <Video className="h-3.5 w-3.5" />
+            </span>
+            <span className="font-bold">Callora</span>
+            <span className="text-xs text-[rgb(var(--fg-muted))]">
+              · Built for Creators · © {new Date().getFullYear()}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-[rgb(var(--fg-muted))]">
+            <button
+              type="button"
+              onClick={triggerInfluencerTour}
+              className="inline-flex items-center gap-1 text-indigo-500 hover:text-indigo-400 font-semibold transition"
+            >
+              <Compass className="h-3.5 w-3.5" /> How It Works
+            </button>
+            <Link href="/register?role=INFLUENCER" className="hover:text-[rgb(var(--fg))] transition">
+              Join as Influencer
+            </Link>
+            <Link href="/login" className="hover:text-[rgb(var(--fg))] transition">
+              Creator Login
+            </Link>
+            <Link href="/legal/privacy" className="hover:text-[rgb(var(--fg))] transition">
+              Privacy
+            </Link>
+            <Link href="/legal/terms" className="hover:text-[rgb(var(--fg))] transition">
+              Terms
+            </Link>
+          </div>
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer className="border-t border-[rgb(var(--border))] bg-[rgb(var(--surface))] mt-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">

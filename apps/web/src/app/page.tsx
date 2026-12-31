@@ -7,6 +7,7 @@ import {
   ArrowRight,
   BadgeCheck,
   Coins,
+  Compass,
   ShieldCheck,
   Sparkles,
   Star,
@@ -16,6 +17,11 @@ import {
 } from 'lucide-react';
 import { apiFetch, formatInr } from '@/lib/api';
 import { InfluencerCard, InfluencerCardData } from '@/components/influencer-card';
+import {
+  InfluencerTour,
+  LANDING_INFLUENCER_TOUR_STEPS,
+  TOUR_EVENT_NAME,
+} from '@/components/influencer-tour';
 
 interface Category {
   id: string;
@@ -44,6 +50,13 @@ export default function HomePage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [packages, setPackages] = useState<RechargePkg[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tourOpen, setTourOpen] = useState(false);
+
+  useEffect(() => {
+    const openTour = () => setTourOpen(true);
+    window.addEventListener(TOUR_EVENT_NAME, openTour);
+    return () => window.removeEventListener(TOUR_EVENT_NAME, openTour);
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -115,12 +128,20 @@ export default function HomePage() {
               </p>
 
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/explore" className="btn-primary !px-6 !py-3.5 text-base shadow-glow">
-                  Explore Influencers <ArrowRight className="h-4 w-4" />
+                <Link
+                  href="/register?role=INFLUENCER"
+                  data-tour="join-influencer"
+                  className="btn-primary !px-6 !py-3.5 text-base shadow-glow"
+                >
+                  Join as Influencer <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link href="/register?role=INFLUENCER" className="btn-secondary !px-6 !py-3.5 text-base">
-                  Join as Influencer
-                </Link>
+                <button
+                  type="button"
+                  onClick={() => setTourOpen(true)}
+                  className="btn-secondary !px-6 !py-3.5 text-base"
+                >
+                  <Compass className="h-4 w-4 text-indigo-500" /> How It Works
+                </button>
               </div>
 
               <div className="mt-9 flex flex-wrap items-center gap-6 text-sm text-[rgb(var(--fg-muted))]">
@@ -182,7 +203,10 @@ export default function HomePage() {
                   ))}
               </div>
               {/* Floating pricing indicator */}
-              <div className="hidden sm:flex absolute -bottom-4 -left-4 card px-4 py-2.5 shadow-xl items-center gap-2.5">
+              <div
+                data-tour="creator-rates"
+                className="hidden sm:flex absolute -bottom-4 -left-4 card px-4 py-2.5 shadow-xl items-center gap-2.5"
+              >
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15 text-amber-500">
                   <Video className="h-4 w-4" />
                 </span>
@@ -198,14 +222,16 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-20 py-16">
         {/* 1. ONLINE NOW */}
-        <Section
-          title="Currently Online Influencers"
-          subtitle="Jump into a live 1-to-1 video call right now"
-          href="/explore?onlineOnly=true"
-          badge="LIVE"
-        >
-          <CreatorGrid items={onlineNow} loading={loading} />
-        </Section>
+        <div data-tour="online-creators">
+          <Section
+            title="Currently Online Influencers"
+            subtitle="Jump into a live 1-to-1 video call right now"
+            href="/explore?onlineOnly=true"
+            badge="LIVE"
+          >
+            <CreatorGrid items={onlineNow} loading={loading} />
+          </Section>
+        </div>
 
         {/* 2. FEATURED */}
         <Section
@@ -255,12 +281,19 @@ export default function HomePage() {
         </Section>
 
         {/* 5. HOW IT WORKS */}
-        <section id="how-it-works" className="card p-8 sm:p-12 hero-gradient">
+        <section id="how-it-works" data-tour="how-it-works" className="card p-8 sm:p-12 hero-gradient">
           <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How Callora Works</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How Callora Works for Influencers</h2>
             <p className="mt-2 text-sm text-[rgb(var(--fg-muted))]">
-              Start a private, high-definition video call with your favourite creator in three simple steps.
+              Start monetizing your time with private, high-definition 1-to-1 video calls in three simple steps.
             </p>
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              className="btn-primary mt-5 !px-5 !py-2.5 text-xs shadow-glow"
+            >
+              <Compass className="h-4 w-4" /> Start Guided Tooltip Tour
+            </button>
           </div>
           <div className="mt-10 grid md:grid-cols-3 gap-6">
             {[
@@ -298,7 +331,7 @@ export default function HomePage() {
         </section>
 
         {/* 6. COIN RECHARGE PREVIEW */}
-        <section>
+        <section data-tour="recharge-section">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-2">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How Coin Recharge Works</h2>
@@ -371,6 +404,13 @@ export default function HomePage() {
           </div>
         </section>
       </div>
+
+      {/* Guided Influencer Tooltip Flow */}
+      <InfluencerTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        steps={LANDING_INFLUENCER_TOUR_STEPS}
+      />
     </div>
   );
 }
