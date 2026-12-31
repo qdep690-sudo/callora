@@ -79,11 +79,11 @@ export class CallsService {
     ]);
 
     const agreedRate = influencer.coinsPerMinute;
-    const minRequiredCoins = this.billing.computeIntervalCharge(agreedRate, intervalSeconds) * influencer.minCallMinutes;
 
-    if (wallet.balanceCoins < minRequiredCoins) {
+    // Fans can start a call with any positive coin balance and speak until it exhausts (0 coins)
+    if (wallet.balanceCoins <= 0) {
       throw new BadRequestException(
-        `Insufficient coin balance. You need at least ${minRequiredCoins} coins to start a call with ${influencer.profile?.stageName || influencer.username} (${agreedRate} coins/min).`,
+        `Insufficient coin balance. Please recharge coins to call ${influencer.profile?.stageName || influencer.username} (${agreedRate} coins/min).`,
       );
     }
 

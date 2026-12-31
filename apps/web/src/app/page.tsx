@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -22,6 +23,7 @@ import {
   LANDING_INFLUENCER_TOUR_STEPS,
   TOUR_EVENT_NAME,
 } from '@/components/influencer-tour';
+import { useAuth } from '@/components/providers';
 
 interface Category {
   id: string;
@@ -43,6 +45,8 @@ interface RechargePkg {
 }
 
 export default function HomePage() {
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
   const [featured, setFeatured] = useState<InfluencerCardData[]>([]);
   const [trending, setTrending] = useState<InfluencerCardData[]>([]);
   const [onlineNow, setOnlineNow] = useState<InfluencerCardData[]>([]);
@@ -51,6 +55,13 @@ export default function HomePage() {
   const [packages, setPackages] = useState<RechargePkg[]>([]);
   const [loading, setLoading] = useState(true);
   const [tourOpen, setTourOpen] = useState(false);
+
+  // Send logged-in influencers straight to Creator Hub
+  useEffect(() => {
+    if (!authLoading && user?.role === 'INFLUENCER') {
+      router.replace('/dashboard/influencer');
+    }
+  }, [authLoading, user?.role, router]);
 
   useEffect(() => {
     const openTour = () => setTourOpen(true);
@@ -236,7 +247,7 @@ export default function HomePage() {
         {/* 2. FEATURED */}
         <Section
           title="Featured Influencers"
-          subtitle="Handpicked top creators verified by Callora"
+          subtitle="Handpicked top creators verified by Star Call"
           href="/explore?sort=popularity"
         >
           <CreatorGrid items={featured} loading={loading} />
@@ -274,7 +285,7 @@ export default function HomePage() {
         {/* 4. TRENDING & POPULAR */}
         <Section
           title="Trending & Popular Creators"
-          subtitle="Most booked creators this week across Callora"
+          subtitle="Most booked creators this week across Star Call"
           href="/explore?sort=calls"
         >
           <CreatorGrid items={trending} loading={loading} />
@@ -283,7 +294,7 @@ export default function HomePage() {
         {/* 5. HOW IT WORKS */}
         <section id="how-it-works" data-tour="how-it-works" className="card p-8 sm:p-12 hero-gradient">
           <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How Callora Works for Influencers</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How Star Call Works for Influencers</h2>
             <p className="mt-2 text-sm text-[rgb(var(--fg-muted))]">
               Start monetizing your time with private, high-definition 1-to-1 video calls in three simple steps.
             </p>
@@ -375,7 +386,7 @@ export default function HomePage() {
         {/* 7. RECENTLY JOINED */}
         <Section
           title="Recently Joined Influencers"
-          subtitle="Fresh voices now live on the Callora marketplace"
+          subtitle="Fresh voices now live on the Star Call marketplace"
           href="/explore?sort=newest"
         >
           <CreatorGrid items={newest} loading={loading} />

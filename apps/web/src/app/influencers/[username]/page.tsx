@@ -66,8 +66,18 @@ export default function InfluencerProfilePage() {
   const stageName = inf.profile?.stageName || inf.username;
   const userBalance = user?.wallet?.balanceCoins ?? 0;
   const rate = inf.coinsPerMinute;
-  const estMinutes = Math.floor(userBalance / rate);
-  const canAfford = userBalance >= rate * (inf.minCallMinutes || 1);
+  const estTotalSeconds = rate > 0 ? Math.floor((userBalance / rate) * 60) : 0;
+  const estMinutes = Math.floor(estTotalSeconds / 60);
+  const estRemSeconds = estTotalSeconds % 60;
+  const estTimeLabel =
+    estTotalSeconds <= 0
+      ? '0 sec'
+      : estMinutes > 0 && estRemSeconds > 0
+      ? `${estMinutes} min ${estRemSeconds} sec`
+      : estMinutes > 0
+      ? `${estMinutes} min`
+      : `${estRemSeconds} sec`;
+  const canAfford = userBalance > 0;
   const canCall = inf.isOnline && inf.isAvailable && !inf.inCall;
 
   const handleOpenCallConfirm = () => {
@@ -287,25 +297,41 @@ export default function InfluencerProfilePage() {
               </div>
               <div className="pt-2 border-t border-[rgb(var(--border))] flex justify-between items-center">
                 <span className="font-semibold">Estimated available call time</span>
-                <span className="text-lg font-extrabold text-emerald-500">{estMinutes} min</span>
+                <span className="text-lg font-extrabold text-emerald-500">{estTimeLabel}</span>
               </div>
             </div>
 
             <p className="mt-3 text-[11px] text-[rgb(var(--fg-muted))] leading-relaxed">
-              This rate ({rate} coins/min) is locked when your call starts. Billing begins only after the creator accepts and video connects.
+              This rate ({rate} coins/min) is locked when your call starts. You can talk until your coin balance reaches <b>0</b>—the call ends automatically when your coins run out.
             </p>
 
-            {!canAfford && (
+            {!user && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl bg-indigo-500/10 border border-indigo-500/30 p-3 text-xs text-indigo-500">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>Sign in or create a free fan account to start your call with {stageName}.</span>
+              </div>
+            )}
+
+            {user && !canAfford && (
               <div className="mt-4 flex items-start gap-2 rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-500">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  Insufficient balance. You need at least {rate * (inf.minCallMinutes || 1)} coins to start this call.
+                  Your wallet has 0 coins. Recharge any package to start talking with {stageName}!
                 </span>
               </div>
             )}
 
             <div className="mt-6 flex gap-3">
-              {canAfford ? (
+              {!user ? (
+                <>
+                  <Link href={`/login?next=/influencers/${inf.username}?call=1`} className="btn-secondary flex-1">
+                    Log in
+                  </Link>
+                  <Link href={`/register?next=/influencers/${inf.username}?call=1`} className="btn-primary flex-1">
+                    Sign up & Call
+                  </Link>
+                </>
+              ) : canAfford ? (
                 <>
                   <button onClick={() => setConfirmOpen(false)} className="btn-secondary flex-1">
                     Cancel

@@ -113,13 +113,8 @@ export class BillingEngineService implements OnModuleInit, OnModuleDestroy {
       }
 
       const intervalNumber = call.total_intervals_billed + 1;
-      const intervalCoins = this.computeIntervalCharge(call.agreed_coins_per_minute, call.billing_interval_seconds);
+      const fullIntervalCoins = this.computeIntervalCharge(call.agreed_coins_per_minute, call.billing_interval_seconds);
       const commissionPct = Number(call.platform_commission_pct);
-      // Cumulative rounding eliminates per-interval rounding drift (e.g., 4 × 25 @ 30% = exactly 30/70)
-      const cumulativeCharged = call.total_coins_charged + intervalCoins;
-      const cumulativePlatformCoins = Math.round((cumulativeCharged * commissionPct) / 100);
-      const platformCoins = Math.max(0, cumulativePlatformCoins - call.platform_coins_earned);
-      const influencerCoins = Math.max(0, intervalCoins - platformCoins);
 
       // Idempotency guard against duplicate interval billing
       const existingBill = await tx.callBillingTransaction.findUnique({
@@ -136,15 +131,37 @@ export class BillingEngineService implements OnModuleInit, OnModuleDestroy {
         };
       }
 
+      // Check current wallet balance (locked) so fans can speak until their exact last coin exhausts
+      const lockedWallets = await tx.$queryRaw<Array<{ balance_coins: number }>>`
+        SELECT balance_coins FROM wallets WHERE user_id = ${call.user_id} FOR UPDATE
+      `;
+      const availableCoins = lockedWallets[0]?.balance_coins ?? 0;
+
+      // Partial final interval if fan has > 0 coins but less than a full minute remaining
+      const coinsToCharge = availableCoins > 0 ? Math.min(fullIntervalCoins, availableCoins) : fullIntervalCoins;
+      const billedIntervalSeconds =
+        coinsToCharge < fullIntervalCoins
+          ? Math.max(1, Math.round((coinsToCharge / fullIntervalCoins) * call.billing_interval_seconds))
+          : call.billing_interval_seconds;
+
+      // Cumulative rounding eliminates per-interval rounding drift (e.g., 4 × 25 @ 30% = exactly 30/70)
+      const cumulativeCharged = call.total_coins_charged + coinsToCharge;
+      const cumulativePlatformCoins = Math.round((cumulativeCharged * commissionPct) / 100);
+      const platformCoins = Math.max(0, cumulativePlatformCoins - call.platform_coins_earned);
+      const influencerCoins = Math.max(0, coinsToCharge - platformCoins);
+
       const debit = await this.walletService.debitCoinsAtomic(tx, {
         userId: call.user_id,
-        amountCoins: intervalCoins,
+        amountCoins: coinsToCharge,
         type: WalletTransactionType.CALL_DEBIT,
         idempotencyKey: `call-bill-${call.id}-int-${intervalNumber}`,
         referenceType: 'VIDEO_CALL',
         referenceId: call.id,
-        description: `Video call charge (interval #${intervalNumber} @ ${call.agreed_coins_per_minute} coins/min)`,
-        metadata: { intervalNumber, agreedCoinsPerMinute: call.agreed_coins_per_minute },
+        description:
+          coinsToCharge < fullIntervalCoins
+            ? `Video call final charge (remaining ${coinsToCharge} coins ≈ ${billedIntervalSeconds}s @ ${call.agreed_coins_per_minute} coins/min)`
+            : `Video call charge (interval #${intervalNumber} @ ${call.agreed_coins_per_minute} coins/min)`,
+        metadata: { intervalNumber, agreedCoinsPerMinute: call.agreed_coins_per_minute, billedIntervalSeconds },
       });
 
       if (debit.insufficientBalance) {
@@ -186,7 +203,7 @@ export class BillingEngineService implements OnModuleInit, OnModuleDestroy {
       }
 
       const periodStart = call.last_billed_at || call.connected_at || now;
-      const periodEnd = new Date(periodStart.getTime() + call.billing_interval_seconds * 1000);
+      const periodEnd = new Date(periodStart.getTime() + billedIntervalSeconds * 1000);
 
       await tx.callBillingTransaction.create({
         data: {
@@ -194,7 +211,7 @@ export class BillingEngineService implements OnModuleInit, OnModuleDestroy {
           intervalNumber,
           periodStart,
           periodEnd,
-          coinsCharged: intervalCoins,
+          coinsCharged: coinsToCharge,
           influencerCoins,
           platformCoins,
           idempotencyKey: `cbt-${call.id}-${intervalNumber}`,
@@ -206,20 +223,20 @@ export class BillingEngineService implements OnModuleInit, OnModuleDestroy {
         data: {
           lastBilledAt: periodEnd,
           totalIntervalsBilled: intervalNumber,
-          billableSeconds: intervalNumber * call.billing_interval_seconds,
-          totalCoinsCharged: { increment: intervalCoins },
+          billableSeconds: { increment: billedIntervalSeconds },
+          totalCoinsCharged: { increment: coinsToCharge },
           influencerCoinsEarned: { increment: influencerCoins },
           platformCoinsEarned: { increment: platformCoins },
         },
       });
 
-      const lowBalance = debit.balanceAfter < intervalCoins * 2;
+      const lowBalance = debit.balanceAfter < fullIntervalCoins * 2;
       return {
         billed: true,
         endedInsufficientBalance: false,
         balanceAfter: debit.balanceAfter,
         intervalNumber,
-        coinsCharged: intervalCoins,
+        coinsCharged: coinsToCharge,
         lowBalance,
         userId: call.user_id,
         influencerId: call.influencer_id,

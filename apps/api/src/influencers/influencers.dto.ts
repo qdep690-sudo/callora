@@ -44,10 +44,13 @@ export class UpdatePricingDto {
 
 export class AvailabilitySlotDto {
   @IsInt() @Min(0) @Max(6) dayOfWeek: number;
+  @IsOptional() @IsString() specificDate?: string | null;
   @IsString() @IsNotEmpty() startTime: string;
   @IsString() @IsNotEmpty() endTime: string;
   @IsOptional() @IsString() timezone?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsBoolean() isBlocked?: boolean;
+  @IsOptional() @IsString() label?: string | null;
 }
 
 export class UpdateAvailabilityDto {
@@ -59,6 +62,12 @@ export class UpdateAvailabilityDto {
   @ValidateNested({ each: true })
   @Type(() => AvailabilitySlotDto)
   slots?: AvailabilitySlotDto[];
+  @ApiPropertyOptional({ type: [AvailabilitySlotDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AvailabilitySlotDto)
+  customDates?: AvailabilitySlotDto[];
 }
 
 export class AddMediaDto {

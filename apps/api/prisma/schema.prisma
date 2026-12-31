@@ -411,15 +411,18 @@ model InfluencerAvailability {
   influencerId String     @map("influencer_id")
   influencer   Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
   dayOfWeek    Int        @map("day_of_week") // 0 (Sun) - 6 (Sat)
-  startTime    String     @map("start_time")  // "09:00"
-  endTime      String     @map("end_time")    // "21:00"
+  specificDate String?    @map("specific_date") // Optional "YYYY-MM-DD" override for custom date/month scheduling
+  startTime    String     @map("start_time")    // "09:00"
+  endTime      String     @map("end_time")      // "21:00"
   timezone     String     @default("Asia/Kolkata")
   isActive     Boolean    @default(true) @map("is_active")
+  isBlocked    Boolean    @default(false) @map("is_blocked")
+  label        String?
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  @@unique([influencerId, dayOfWeek, startTime, endTime])
   @@index([influencerId])
+  @@index([influencerId, specificDate])
   @@map("influencer_availability")
 }
 

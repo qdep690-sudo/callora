@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Coins, UserPlus, Video } from 'lucide-react';
+import { Coins, UserPlus } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/providers';
 
@@ -80,10 +80,15 @@ function RegisterForm() {
     <div className="mx-auto max-w-lg px-4 py-12">
       <div className="card p-7 shadow-xl">
         <div className="text-center mb-6">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-glow mb-3">
-            <Video className="h-6 w-6" />
-          </span>
-          <h1 className="text-2xl font-extrabold">Create your Callora account</h1>
+          <img
+            src="/star-call-icon.png"
+            alt="Star Call"
+            className="mx-auto h-14 w-14 object-contain mb-3 drop-shadow"
+          />
+          <h1 className="text-2xl font-extrabold">
+            Create your <span className="text-blue-700 dark:text-sky-400">Star</span>{' '}
+            <span className="text-violet-700 dark:text-violet-400">Call</span> account
+          </h1>
           <p className="text-xs text-[rgb(var(--fg-muted))] mt-1">Join as a fan or monetize your time as an influencer</p>
         </div>
 

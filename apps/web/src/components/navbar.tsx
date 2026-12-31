@@ -15,7 +15,6 @@ import {
   PhoneCall,
   Shield,
   Sun,
-  Video,
   X,
 } from 'lucide-react';
 import { useAuth } from './providers';
@@ -29,6 +28,7 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
 
   const isLanding = pathname === '/';
+  const isInfluencer = user?.role === 'INFLUENCER';
 
   const navLinks = [
     { href: '/', label: 'Home' },
@@ -48,18 +48,28 @@ export function Navbar() {
     <header className="sticky top-0 z-40 glass-nav border-b border-[rgb(var(--border))]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2.5 font-extrabold tracking-tight text-lg">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-glow">
-            <Video className="h-5 w-5" />
-          </span>
-          <span className="bg-gradient-to-r from-indigo-600 to-violet-500 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
-            Callora
+        <Link href={isInfluencer ? '/dashboard/influencer' : '/'} className="flex items-center gap-2 font-extrabold tracking-tight text-lg">
+          <img
+            src="/star-call-icon.png"
+            alt="Star Call"
+            className="h-9 w-9 object-contain drop-shadow-sm"
+          />
+          <span className="tracking-tight">
+            <span className="text-blue-700 dark:text-sky-400">Star</span>{' '}
+            <span className="text-violet-700 dark:text-violet-400">Call</span>
           </span>
         </Link>
 
         {/* Desktop Nav */}
         <nav className="hidden md:flex items-center gap-1">
-          {isLanding ? (
+          {isInfluencer ? (
+            <Link
+              href="/dashboard/influencer"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10"
+            >
+              <LayoutDashboard className="h-4 w-4" /> Creator Hub
+            </Link>
+          ) : isLanding ? (
             <button
               type="button"
               onClick={triggerInfluencerTour}
@@ -98,14 +108,16 @@ export function Navbar() {
 
           {user ? (
             <>
-              <Link
-                href="/wallet"
-                className="coin-pill hover:bg-amber-500/20 transition cursor-pointer"
-                title="View Wallet & Recharge"
-              >
-                <Coins className="h-3.5 w-3.5" />
-                <span>{user.wallet?.balanceCoins?.toLocaleString() ?? 0}</span>
-              </Link>
+              {!isInfluencer && (
+                <Link
+                  href="/wallet"
+                  className="coin-pill hover:bg-amber-500/20 transition cursor-pointer"
+                  title="View Wallet & Recharge"
+                >
+                  <Coins className="h-3.5 w-3.5" />
+                  <span>{user.wallet?.balanceCoins?.toLocaleString() ?? 0}</span>
+                </Link>
+              )}
 
               <Link href="/notifications" className="btn-ghost !p-2 relative" aria-label="Notifications">
                 <Bell className="h-4 w-4" />
@@ -160,7 +172,15 @@ export function Navbar() {
       {/* Mobile Drawer */}
       {open && (
         <div className="md:hidden border-t border-[rgb(var(--border))] bg-[rgb(var(--surface))] px-4 py-3 space-y-1">
-          {isLanding ? (
+          {isInfluencer ? (
+            <Link
+              href="/dashboard/influencer"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-500 bg-indigo-500/10"
+            >
+              <LayoutDashboard className="h-4 w-4" /> Creator Hub
+            </Link>
+          ) : isLanding ? (
             <button
               type="button"
               onClick={() => {
@@ -185,9 +205,11 @@ export function Navbar() {
           )}
           {user ? (
             <>
-              <Link href="/wallet" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium">
-                Wallet ({user.wallet?.balanceCoins ?? 0} coins)
-              </Link>
+              {!isInfluencer && (
+                <Link href="/wallet" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium">
+                  Wallet ({user.wallet?.balanceCoins ?? 0} coins)
+                </Link>
+              )}
               <Link href={dashboardHref} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium">
                 Dashboard
               </Link>

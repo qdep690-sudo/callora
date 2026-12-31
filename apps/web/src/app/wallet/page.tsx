@@ -93,7 +93,7 @@ export default function WalletPage() {
         key: order.keyId,
         amount: order.amountPaise,
         currency: order.currency,
-        name: 'Callora',
+        name: 'Star Call',
         description: `${order.package.name} (${order.package.totalCoins} coins)`,
         order_id: order.providerOrderId,
         handler: async (resp: any) => {
@@ -391,7 +391,7 @@ export default function WalletPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-[11px] font-bold uppercase text-amber-500">Dev Simulation Checkout</p>
-                <h3 className="text-lg font-bold">Callora Coins</h3>
+                <h3 className="text-lg font-bold">Star Call Coins</h3>
               </div>
               <button onClick={() => setSimOrder(null)} className="btn-ghost !p-1"><X className="h-4 w-4" /></button>
             </div>

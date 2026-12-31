@@ -2,48 +2,29 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Compass, Video } from 'lucide-react';
-import { triggerInfluencerTour } from './influencer-tour';
+import { useAuth } from './providers';
 
 export function Footer() {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const isInfluencer = user?.role === 'INFLUENCER';
 
-  // Simple, focused influencer-only footer on the landing page
-  if (pathname === '/') {
+  // Logo-only footer on the landing page and for logged-in influencers
+  if (pathname === '/' || isInfluencer) {
     return (
       <footer className="border-t border-[rgb(var(--border))] bg-[rgb(var(--surface))] mt-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 text-sm">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
-              <Video className="h-3.5 w-3.5" />
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 flex items-center justify-center">
+          <Link href={isInfluencer ? '/dashboard/influencer' : '/'} className="flex items-center gap-2 font-extrabold text-lg">
+            <img
+              src="/star-call-icon.png"
+              alt="Star Call"
+              className="h-8 w-8 object-contain"
+            />
+            <span className="tracking-tight">
+              <span className="text-blue-700 dark:text-sky-400">Star</span>{' '}
+              <span className="text-violet-700 dark:text-violet-400">Call</span>
             </span>
-            <span className="font-bold">Callora</span>
-            <span className="text-xs text-[rgb(var(--fg-muted))]">
-              · Built for Creators · © {new Date().getFullYear()}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-[rgb(var(--fg-muted))]">
-            <button
-              type="button"
-              onClick={triggerInfluencerTour}
-              className="inline-flex items-center gap-1 text-indigo-500 hover:text-indigo-400 font-semibold transition"
-            >
-              <Compass className="h-3.5 w-3.5" /> How It Works
-            </button>
-            <Link href="/register?role=INFLUENCER" className="hover:text-[rgb(var(--fg))] transition">
-              Join as Influencer
-            </Link>
-            <Link href="/login" className="hover:text-[rgb(var(--fg))] transition">
-              Creator Login
-            </Link>
-            <Link href="/legal/privacy" className="hover:text-[rgb(var(--fg))] transition">
-              Privacy
-            </Link>
-            <Link href="/legal/terms" className="hover:text-[rgb(var(--fg))] transition">
-              Terms
-            </Link>
-          </div>
+          </Link>
         </div>
       </footer>
     );
@@ -55,10 +36,15 @@ export function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
           <div className="col-span-2 md:col-span-1">
             <Link href="/" className="flex items-center gap-2 font-extrabold text-lg">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
-                <Video className="h-4 w-4" />
+              <img
+                src="/star-call-icon.png"
+                alt="Star Call"
+                className="h-8 w-8 object-contain"
+              />
+              <span className="tracking-tight">
+                <span className="text-blue-700 dark:text-sky-400">Star</span>{' '}
+                <span className="text-violet-700 dark:text-violet-400">Call</span>
               </span>
-              Callora
             </Link>
             <p className="mt-3 text-sm text-[rgb(var(--fg-muted))] leading-relaxed">
               Live 1-to-1 video calls with verified creators. Transparent per-minute coin pricing set independently by every influencer.
@@ -89,7 +75,7 @@ export function Footer() {
           </div>
         </div>
         <div className="mt-10 pt-6 border-t border-[rgb(var(--border))] flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-[rgb(var(--fg-muted))]">
-          <span>© {new Date().getFullYear()} Callora. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} Star Call. All rights reserved.</span>
           <span>Built for authentic 1-to-1 creator conversations.</span>
         </div>
       </div>

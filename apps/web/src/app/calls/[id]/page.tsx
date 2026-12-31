@@ -383,7 +383,7 @@ export default function VideoCallRoomPage() {
               </p>
               {(status === 'REJECTED' || status === 'CANCELLED' || status === 'COMPLETED' || status === 'ENDED_INSUFFICIENT_BALANCE') && (
                 <Link href="/explore" className="btn-primary mt-5 pointer-events-auto">
-                  Return to Callora
+                  Return to Star Call
                 </Link>
               )}
             </div>

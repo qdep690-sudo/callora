@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LogIn, ShieldCheck, Video } from 'lucide-react';
+import { LogIn, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/providers';
 
@@ -55,10 +55,15 @@ function LoginForm() {
     <div className="mx-auto max-w-md px-4 py-14">
       <div className="card p-7 shadow-xl">
         <div className="flex flex-col items-center text-center mb-6">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-glow mb-3">
-            <Video className="h-6 w-6" />
-          </span>
-          <h1 className="text-2xl font-extrabold">Sign in to Callora</h1>
+          <img
+            src="/star-call-icon.png"
+            alt="Star Call"
+            className="h-14 w-14 object-contain mb-3 drop-shadow"
+          />
+          <h1 className="text-2xl font-extrabold">
+            Sign in to <span className="text-blue-700 dark:text-sky-400">Star</span>{' '}
+            <span className="text-violet-700 dark:text-violet-400">Call</span>
+          </h1>
           <p className="text-xs text-[rgb(var(--fg-muted))] mt-1">Email or mobile number login</p>
         </div>
 
@@ -117,7 +122,7 @@ function LoginForm() {
         </div>
 
         <p className="mt-6 text-center text-xs text-[rgb(var(--fg-muted))]">
-          New to Callora?{' '}
+          New to Star Call?{' '}
           <Link href="/register" className="font-semibold text-indigo-500 hover:underline">
             Create an account
           </Link>

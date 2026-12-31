@@ -417,19 +417,50 @@ export class InfluencersService {
 
     if (dto.slots) {
       await this.prisma.$transaction([
-        this.prisma.influencerAvailability.deleteMany({ where: { influencerId: inf.id } }),
+        this.prisma.influencerAvailability.deleteMany({
+          where: { influencerId: inf.id, specificDate: null },
+        }),
         ...dto.slots.map((s) =>
           this.prisma.influencerAvailability.create({
             data: {
               influencerId: inf.id,
               dayOfWeek: s.dayOfWeek,
+              specificDate: null,
               startTime: s.startTime,
               endTime: s.endTime,
               timezone: s.timezone || 'Asia/Kolkata',
               isActive: s.isActive ?? true,
+              isBlocked: false,
+              label: s.label || null,
             },
           }),
         ),
+      ]);
+    }
+
+    if (dto.customDates) {
+      await this.prisma.$transaction([
+        this.prisma.influencerAvailability.deleteMany({
+          where: { influencerId: inf.id, specificDate: { not: null } },
+        }),
+        ...dto.customDates
+          .filter((d) => !!d.specificDate)
+          .map((d) => {
+            const parsedDay = new Date(`${d.specificDate}T12:00:00`).getDay();
+            return this.prisma.influencerAvailability.create({
+              data: {
+                influencerId: inf.id,
+                dayOfWeek: Number.isNaN(parsedDay) ? d.dayOfWeek : parsedDay,
+                specificDate: d.specificDate!,
+                startTime: d.startTime || '00:00',
+                endTime: d.endTime || '23:59',
+                timezone: d.timezone || 'Asia/Kolkata',
+                isActive: d.isActive ?? true,
+                isBlocked: d.isBlocked ?? false,
+                label: d.label || null,
+              },
+            });
+          }),
       ]);
     }
 
@@ -437,7 +468,7 @@ export class InfluencersService {
 
     const availability = await this.prisma.influencerAvailability.findMany({
       where: { influencerId: inf.id },
-      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+      orderBy: [{ specificDate: 'asc' }, { dayOfWeek: 'asc' }, { startTime: 'asc' }],
     });
 
     return {

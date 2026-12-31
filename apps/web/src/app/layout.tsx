@@ -5,7 +5,7 @@ import { Navbar } from '@/components/navbar';
 import { Footer } from '@/components/footer';
 
 export const metadata: Metadata = {
-  title: 'Callora — Live 1-to-1 Influencer Video Calling',
+  title: 'Star Call — Live 1-to-1 Influencer Video Calling',
   description:
     'Discover verified creators, recharge prepaid coins, and jump on personal 1-to-1 live video calls with transparent per-minute pricing.',
 };

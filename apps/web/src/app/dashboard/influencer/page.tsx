@@ -8,9 +8,13 @@ import {
   Calendar,
   Coins,
   Compass,
+  Copy,
+  ExternalLink,
   IndianRupee,
+  Link2,
   PhoneCall,
   Plus,
+  Share2,
   Star,
   TrendingUp,
   User,
@@ -22,6 +26,7 @@ import {
   DASHBOARD_INFLUENCER_TOUR_STEPS,
   InfluencerTour,
 } from '@/components/influencer-tour';
+import { AvailabilityManager } from '@/components/availability-manager';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -34,6 +39,8 @@ export default function InfluencerDashboardPage() {
   const [payouts, setPayouts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tourOpen, setTourOpen] = useState(false);
+  const [shareTag, setShareTag] = useState('');
+  const [generatedLink, setGeneratedLink] = useState('');
 
   // Pricing form
   const [newRate, setNewRate] = useState(25);
@@ -183,6 +190,36 @@ export default function InfluencerDashboardPage() {
   const stats = dash.stats;
   const rules = dash.pricingRules;
 
+  const generateShareLink = (autoCopy = true) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const params = new URLSearchParams({ call: '1', src: 'creator_link' });
+    if (shareTag.trim()) {
+      params.set('ref', shareTag.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-'));
+    }
+    const url = `${origin}/influencers/${inf.username}?${params.toString()}`;
+    setGeneratedLink(url);
+    if (autoCopy && typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(url).catch(() => {});
+      toast({
+        title: 'Shareable Call Link Generated & Copied!',
+        message: 'Send it to any fan — they can speak until their coins run out.',
+        variant: 'success',
+      });
+    }
+  };
+
+  const copyShareLink = () => {
+    if (!generatedLink) return;
+    navigator.clipboard.writeText(generatedLink).catch(() => {});
+    toast({ title: 'Link copied to clipboard!', variant: 'success' });
+  };
+
+  const shareOnWhatsApp = () => {
+    if (!generatedLink) return;
+    const text = `Talk to me live 1-to-1 on Star Call (${inf.coinsPerMinute} coins/min — speak until your coins run out): ${generatedLink}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header + Live Toggle */}
@@ -212,18 +249,38 @@ export default function InfluencerDashboardPage() {
           >
             <Compass className="h-3.5 w-3.5" /> Creator Guide
           </button>
-          <button
+          <div
             data-tour="inf-online-toggle"
-            onClick={() => toggleOnline('isOnline', !inf.isOnline)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold border transition ${
+            className={`inline-flex items-center gap-2.5 rounded-xl px-3.5 py-2 border transition ${
               inf.isOnline
-                ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/40'
-                : 'bg-[rgb(var(--surface-muted))] text-[rgb(var(--fg-muted))] border-[rgb(var(--border))]'
+                ? 'bg-emerald-500/10 border-emerald-500/35'
+                : 'bg-[rgb(var(--surface-muted))] border-[rgb(var(--border))]'
             }`}
           >
-            <span className={`h-2.5 w-2.5 rounded-full ${inf.isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-            {inf.isOnline ? 'Online' : 'Offline'}
-          </button>
+            <span className={`text-xs font-semibold ${!inf.isOnline ? 'text-[rgb(var(--fg))]' : 'text-[rgb(var(--fg-muted))]'}`}>
+              Offline
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={inf.isOnline}
+              aria-label="Toggle online or offline status"
+              onClick={() => toggleOnline('isOnline', !inf.isOnline)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
+                inf.isOnline ? 'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.5)]' : 'bg-slate-400/60 dark:bg-slate-600'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ${
+                  inf.isOnline ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+            <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${inf.isOnline ? 'text-emerald-500' : 'text-[rgb(var(--fg-muted))]'}`}>
+              {inf.isOnline && <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />}
+              Online
+            </span>
+          </div>
           <button
             onClick={() => toggleOnline('isAvailable', !inf.isAvailable)}
             className="btn-secondary !py-2 text-xs"
@@ -270,6 +327,64 @@ export default function InfluencerDashboardPage() {
       {/* OVERVIEW */}
       {tab === 'overview' && (
         <div className="space-y-6">
+          {/* Generate & Share Fan Call Link Card */}
+          <div className="card p-6 border-indigo-500/30 bg-gradient-to-br from-indigo-500/5 via-violet-500/5 to-transparent">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-bold text-lg flex items-center gap-2">
+                  <Link2 className="h-5 w-5 text-indigo-500" /> Shareable Fan Call Link
+                </h2>
+                <p className="text-xs text-[rgb(var(--fg-muted))] mt-1">
+                  Generate a direct call link and send it to fans on WhatsApp, Instagram, or X. Fans can talk using whatever coins they have until their balance hits <b>0</b> (auto-ends cleanly).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={shareTag}
+                  onChange={(e) => setShareTag(e.target.value)}
+                  placeholder="Optional label (e.g. instagram)"
+                  className="input-field !w-52 !py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => generateShareLink(true)}
+                  className="btn-primary !py-2 !px-4 text-xs"
+                >
+                  <Share2 className="h-3.5 w-3.5" /> Generate Call Link
+                </button>
+              </div>
+            </div>
+
+            {generatedLink && (
+              <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-xl bg-[rgb(var(--surface))] border border-[rgb(var(--border))] p-2.5">
+                <code className="flex-1 text-xs font-mono px-2 py-1 truncate text-indigo-600 dark:text-indigo-400">
+                  {generatedLink}
+                </code>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onClick={copyShareLink} className="btn-secondary !py-1.5 !px-3 text-xs">
+                    <Copy className="h-3.5 w-3.5" /> Copy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={shareOnWhatsApp}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white transition"
+                  >
+                    WhatsApp
+                  </button>
+                  <a
+                    href={generatedLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-ghost !py-1.5 !px-2 text-xs"
+                    title="Open preview"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <Kpi label="Total Earnings (Net)" value={formatInr(stats.totalEarningsInr)} sub={`${stats.totalNetCoins} net coins`} icon={IndianRupee} />
             <Kpi label="Today's Earnings" value={formatInr(stats.todayEarningsInr)} sub={`${stats.todayCoins} coins today`} icon={TrendingUp} />
@@ -398,17 +513,11 @@ export default function InfluencerDashboardPage() {
 
       {/* AVAILABILITY */}
       {tab === 'availability' && (
-        <div className="card p-6 max-w-2xl space-y-4">
-          <h2 className="font-bold text-lg">Weekly Availability Schedule</h2>
-          <div className="divide-y divide-[rgb(var(--border))] text-sm">
-            {(inf.availability || []).map((slot: any) => (
-              <div key={slot.id} className="py-3 flex justify-between items-center">
-                <span className="font-semibold">{DAYS[slot.dayOfWeek]}</span>
-                <span className="text-[rgb(var(--fg-muted))]">{slot.startTime} – {slot.endTime} ({slot.timezone})</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <AvailabilityManager
+          initialAvailability={inf.availability || []}
+          onSaved={loadAll}
+          toast={toast}
+        />
       )}
 
       {/* EARNINGS */}
