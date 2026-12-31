@@ -134,7 +134,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
     const s = io(`${WS_URL}/ws`, {
       auth: { token },
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
+      extraHeaders: { 'ngrok-skip-browser-warning': 'true' },
     });
 
     s.on('notification', (notif: any) => {

@@ -122,7 +122,7 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('webrtc:signal')
   handleWebRtcSignal(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { callId: string; type: 'offer' | 'answer' | 'ice-candidate'; payload: any },
+    @MessageBody() data: { callId: string; type: 'ready' | 'offer' | 'answer' | 'ice-candidate'; payload?: any },
   ) {
     if (!data?.callId || !client.data?.userId) return;
     client.to(`call:${data.callId}`).emit('webrtc:signal', {

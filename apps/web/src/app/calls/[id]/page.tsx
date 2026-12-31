@@ -191,22 +191,53 @@ export default function VideoCallRoomPage() {
         };
 
         if (socket) {
-          socket.on('webrtc:signal', async (msg: any) => {
-            if (msg.type === 'offer') {
-              await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              socket.emit('webrtc:signal', { callId: call.id, type: 'answer', payload: answer });
-            } else if (msg.type === 'answer') {
-              await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
-            } else if (msg.type === 'ice-candidate') {
-              await pc.addIceCandidate(new RTCIceCandidate(msg.payload)).catch(() => {});
-            }
-          });
-          if (isCaller) {
+          socket.emit('call:join_room', { callId: call.id });
+          const pendingIce: RTCIceCandidateInit[] = [];
+          const sendOffer = async () => {
+            if (pc.signalingState === 'closed') return;
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
             socket.emit('webrtc:signal', { callId: call.id, type: 'offer', payload: offer });
+          };
+
+          socket.on('webrtc:signal', async (msg: any) => {
+            try {
+              if (msg.type === 'ready' && isCaller) {
+                await sendOffer();
+              } else if (msg.type === 'offer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
+                while (pendingIce.length) {
+                  const cand = pendingIce.shift()!;
+                  await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+                }
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                socket.emit('webrtc:signal', { callId: call.id, type: 'answer', payload: answer });
+              } else if (msg.type === 'answer') {
+                if (pc.signalingState !== 'stable') {
+                  await pc.setRemoteDescription(new RTCSessionDescription(msg.payload));
+                  while (pendingIce.length) {
+                    const cand = pendingIce.shift()!;
+                    await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+                  }
+                }
+              } else if (msg.type === 'ice-candidate' && msg.payload) {
+                if (pc.remoteDescription) {
+                  await pc.addIceCandidate(new RTCIceCandidate(msg.payload)).catch(() => {});
+                } else {
+                  pendingIce.push(msg.payload);
+                }
+              }
+            } catch (err) {
+              console.warn('WebRTC signaling error:', err);
+            }
+          });
+
+          if (isCaller) {
+            setTimeout(() => sendOffer().catch(() => {}), 300);
+          } else {
+            socket.emit('webrtc:signal', { callId: call.id, type: 'ready' });
+            setTimeout(() => socket.emit('webrtc:signal', { callId: call.id, type: 'ready' }), 1200);
           }
         }
       } catch {

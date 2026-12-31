@@ -5,8 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/$/, '');
-export const WS_URL = (process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:4000').replace(/\/$/, '');
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== 'undefined' ? '/api' : 'http://127.0.0.1:4000/api')
+).replace(/\/$/, '');
+export const WS_URL = (
+  process.env.NEXT_PUBLIC_WS_URL ||
+  (typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:4000')
+).replace(/\/$/, '');
 
 export function getAccessToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -38,6 +44,7 @@ export async function apiFetch<T = any>(
     credentials: 'include',
     headers: {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      'ngrok-skip-browser-warning': 'true',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(headers || {}),
     },
